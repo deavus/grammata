@@ -19,7 +19,7 @@ export const CHECKS: Check[] = [
   { name: "initialize negotiates protocol", run: async (call) => {
     const r = await call("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "smoke", version: "0" } });
     assert(r.result.protocolVersion === "2025-06-18" && r.result.capabilities.tools, "bad initialize: " + JSON.stringify(r));
-    assert(r.result.serverInfo.version === "0.7.1", "version " + r.result.serverInfo.version);
+    assert(r.result.serverInfo.version === "0.7.2", "version " + r.result.serverInfo.version);
     return r.result.serverInfo.name + " " + r.result.serverInfo.version + " " + r.result.protocolVersion;
   } },
   { name: "2 Cor 13:14 in KJV/WEB/BSB is the grace/love/fellowship verse", run: async (call) => {

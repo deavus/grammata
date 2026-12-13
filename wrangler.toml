@@ -9,6 +9,22 @@ compatibility_date = "2025-11-01"
 binding = "DB"
 database_name = "grammata"
 database_id = "6021d158-b65d-4d83-894c-4a75149dc722"
+migrations_dir = "migrations"
 
 [observability]
 enabled = false
+
+# Abuse / cost protection (v0.7.2).
+# Per-client limit: 120 requests per 60 s per client IP (approximate, per Cloudflare location).
+[[ratelimits]]
+name = "CLIENT_LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 120
+  period = 60
+
+[vars]
+# Global cap on requests per UTC day, counted in the D1 table request_counts (migrations/0001_request_counts.sql).
+DAILY_REQUEST_CAP = "100000"
+

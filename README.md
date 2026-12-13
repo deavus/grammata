@@ -4,7 +4,7 @@ A neutral, **data-only** Bible study [MCP](https://modelcontextprotocol.io) serv
 bring their own AI assistant. It returns Scripture text, Strong's tagging, lexicon entries and Nave's topics —
 each with its source, license and credit — and **never interprets** or generates commentary.
 
-- **Runs at $0**: Cloudflare Workers (free) + D1 (free). Database is ~87 MB (free D1 cap: 500 MB per DB); the D1 import is about 217k rows written, in three parts of roughly 72k, 73k and 72k rows (each at least 27% under the free plan's 100k rows-written/day; one part per UTC day).
+- **Hosting**: Cloudflare Workers Paid ($5/month) + D1. The database is about 260 MiB.
 - **Runs locally with no Cloudflare account**: either plain Node (better-sqlite3) or `wrangler dev` with a local D1.
   Both use the same handler code (`src/mcp.ts`, `src/tools.ts`) and the same SQL.
 - **Open data only**: KJV, WEB, BSB (public domain); STEPBible TAHOT/TAGNT/TBESG/TVTMS and the TEGMC/TEHMC morphology expansions (CC BY 4.0); Open Scriptures HebrewLexicon (Strong's 1890 and condensed BDB, CC BY 4.0 over public-domain text); OpenBible.info cross-references (CC BY); Nave's (PD, CC BY digitization); the SBL Greek New Testament and its apparatus (CC BY 4.0); the Westminster Confession and Catechisms (PD; Unlicense transcription); Thayer's Greek-English Lexicon (PD; CC0 edition); Easton's Bible Dictionary (1897) and the International Standard Bible Encyclopedia (1915), from the public-domain CrossWire SWORD modules. Every source is pinned (commit or SHA-256) in `scripts/sources.lock`. See [LICENSES/ATTRIBUTION.md](LICENSES/ATTRIBUTION.md).
@@ -25,6 +25,12 @@ Connect an MCP client that supports remote (HTTP) servers, for example in its MC
   }
 }
 ```
+
+### Connect from an assistant
+
+- **Meta Muse** (confirmed working by the owner): in a chat, ask Muse to "Build a custom connector to the MCP server at https://grammata.deavus.workers.dev/mcp using Streamable HTTP with no authentication, then list its tools."
+- **Grok Bot**: ask your bot to add the MCP server at https://grammata.deavus.workers.dev/mcp. It's a remote server with no authentication, and all 13 tools appear.
+- **ChatGPT**: on plans with developer mode, add it as a custom MCP server on the web. Mobile needs a published plugin, which Grammata doesn't have yet.
 
 Clients that only launch local commands can use a remote-to-stdio bridge such as `mcp-remote`: command `npx`, args `["mcp-remote", "https://grammata.deavus.workers.dev/mcp"]`. A plain check:
 
@@ -128,7 +134,7 @@ npm run build-db        # builds data/bible.db (~5 s) and data/build-report.json
 npm test                # automated tests (in-process)
 npm start               # MCP endpoint at http://127.0.0.1:8787/mcp
 npm run smoke           # in another shell: acceptance checks over HTTP (also reload-test: a running process re-opens a rebuilt database)
-npm run stdio-test      # acceptance checks over stdio via grammata-launch.sh
+npm run stdio-test      # acceptance checks over stdio (starts src/stdio.ts through a launcher script; pass its path as an argument)
 npm run connector-check  # which stdio connector processes are running, and are they older than the last src/ edit (STALE) or current (OK)
 ```
 
@@ -136,10 +142,9 @@ npm run connector-check  # which stdio connector processes are running, and are 
 
 `src/stdio.ts` serves the same handler and the same local SQLite database over newline-delimited
 JSON-RPC on stdin/stdout. Only protocol messages go to stdout; the one startup log line goes to stderr.
-The launcher `grammata-launch.sh` resolves its own location, finds a Node >= 20,
-sets `DB_PATH` to the absolute path of `data/bible.db`, and works from any working directory with no
-network access at runtime. Configure the client with command `grammata-launch.sh` and no args
-(override the database with `DB_PATH`, the Node binary with `NODE_BIN`).
+Configure the client with command `node`, args `["--import", "tsx", "<repo>/src/stdio.ts"]`, and the
+working directory set to the repository (or set `DB_PATH` to the absolute path of `data/bible.db`).
+A small launcher script can wrap this to resolve absolute paths from any working directory.
 
 **When to restart the connector.** There is no build step: `tsx` compiles `src/` when the process starts, so a *new* process always runs the current code, and a running process keeps the code it started with. Restart it after any change under `src/` (this release changes tool schemas and adds tools, so restart after pulling it). The database is different: a rebuilt `data/bible.db` is renamed into place atomically and a running process re-opens it by itself, no restart needed. `npm run connector-check` lists the running processes and marks any that started before the last `src/` edit as STALE; a stale process also logs a warning to stderr after 30 s. On stdio the server declares `tools.listChanged` and announces `notifications/tools/list_changed` after the client's `initialized`, so a client that cached an older tool list can re-read it; a client that never re-reads tool lists needs the connector entry refreshed (removed and re-added) on its side.
 
@@ -161,7 +166,7 @@ Any MCP client that supports Streamable HTTP: URL `http://127.0.0.1:8787/mcp`. T
 
 1. `npx wrangler d1 create grammata` and put the id in `wrangler.toml`.
 2. Import `data/d1/part-1.sql` with `--remote`, then part 2 and part 3 on the next two UTC days (free plan: 100,000 rows written/day; estimated 64.6k + 61.2k + 62.8k = about 189k rows, indexes included; `npm run export-d1-sql` packs the parts to stay under 75k each and fails otherwise).
-3. `npx wrangler deploy`, then `npm run smoke -- https://<worker>/mcp`.
+3. `npx wrangler d1 migrations apply grammata --remote` (adds the daily request counter), then `npx wrangler deploy`, then `SMOKE_MIN_INTERVAL_MS=550 npm run smoke -- https://<worker>/mcp`.
 
 ## Layout
 
@@ -169,15 +174,33 @@ Any MCP client that supports Streamable HTTP: URL `http://127.0.0.1:8787/mcp`. T
 src/books.ts        66 books, aliases, verse-id helpers
 src/refs.ts         reference parser + validation (English/KJV versification)
 src/tools.ts        the thirteen tools
-src/stdio.ts        stdio entry point (newline-delimited JSON-RPC; launched by grammata-launch.sh)
+src/stdio.ts        stdio entry point (newline-delimited JSON-RPC)
 src/mcp.ts          stateless JSON-RPC / Streamable HTTP handler
 src/worker.ts       Cloudflare Worker entry (D1)
+src/limits.ts       per-client rate limit and global daily cap (Worker only)
+migrations/         D1 migrations for tables added after the data import
 src/node-server.ts  local Node entry (better-sqlite3)
 src/schema.ts       SQLite/D1 schema
 src/sources.ts      dataset licenses + attribution emitted on every response
 scripts/            fetch-data.sh + sources.lock (pins), build-db.ts (+ xml-lite.ts, sword-zld.ts for the SWORD dictionary modules), export-d1-sql.ts, verify-d1-sql.ts, smoke.ts, stdio-test.ts, connector-check.ts, bench.ts, bench-v3.ts (CPU probe for the heaviest v0.3/v0.4 calls), bench-v6.ts (v0.6.0 and v0.6.1 tools), call.ts, local-call.ts
 test/               node:test suite + shared acceptance checks
 ```
+
+## Limits
+
+The deployed Worker has two limits (v0.7.2). The local Node and stdio servers have neither.
+
+- **Per client**: 120 requests per 60 seconds per client IP (`CF-Connecting-IP`), using the Workers Rate Limiting binding (`CLIENT_LIMITER` in `wrangler.toml`). It is approximate and counted per Cloudflare location. **Known issue (2026-12-13):** on the deployed Worker this binding returned `success: true` for every call, even with one fixed key and over 150 calls in 8 seconds, so it is not enforcing yet. It does enforce in local `wrangler dev` (the 121st call gets 429). The daily cap below is enforced.
+- **Global daily cap**: 100,000 requests per UTC day, set by the `DAILY_REQUEST_CAP` variable in `wrangler.toml`. It is counted in the D1 table `request_counts` (one row per UTC day, `migrations/0001_request_counts.sql`).
+- Every request except CORS `OPTIONS` preflights counts, including `initialize`, `tools/list`, `GET /` and unknown paths. Each counted request adds one D1 row written.
+- Over either limit, the server returns HTTP 429 with a `Retry-After` header and a JSON-RPC error (code -32029) whose `data.limit` is `per_client` or `daily` and whose message says when the limit resets. Once the daily cap is reached, each isolate refuses further requests until the next UTC day without querying D1.
+- If a limit check itself fails, the request is allowed.
+- Remote smoke tests: the suite sends about 830 requests, so pace it to stay under 120 per minute: `SMOKE_MIN_INTERVAL_MS=550 npm run smoke -- https://grammata.deavus.workers.dev/mcp`.
+
+## Changes in v0.7.2
+
+- **Abuse and cost protection** on the deployed Worker: per-client limit of 120 requests per 60 s and a global cap of 100,000 requests per UTC day. See [Limits](#limits).
+- README: hosting corrected to Workers Paid ($5/month); "Connect from an assistant" section added; references to a nonexistent `grammata-launch.sh` corrected.
 
 ## Changes in v0.7.1
 

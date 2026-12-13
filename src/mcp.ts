@@ -4,7 +4,7 @@ import type { Db } from "./db.ts";
 import { TOOLS } from "./tools.ts";
 import { ToolError } from "./errors.ts";
 
-export const SERVER_INFO = { name: "grammata", title: "Bible Study Data (KJV/WEB/BSB, Strong's, Greek and Hebrew lexicons, morphology, cross-references, Nave's, SBLGNT apparatus, Westminster Standards, Easton and ISBE Bible dictionaries, JFB, Matthew Henry, Barnes, Clarke and Scofield commentaries)", version: "0.7.1" };
+export const SERVER_INFO = { name: "grammata", title: "Bible Study Data (KJV/WEB/BSB, Strong's, Greek and Hebrew lexicons, morphology, cross-references, Nave's, SBLGNT apparatus, Westminster Standards, Easton and ISBE Bible dictionaries, JFB, Matthew Henry, Barnes, Clarke and Scofield commentaries)", version: "0.7.2" };
 const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const INSTRUCTIONS = "Neutral Bible data server: returns texts, Strong's tagging, lexicon entries and Nave's topics with source attribution. It does not interpret. Verse ids use English (KJV) numbering (OSIS style, e.g. 2Cor.13.14).";
 
