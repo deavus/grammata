@@ -1,0 +1,39 @@
+{
+  "name": "grammata",
+
+  "author": "deavus",
+  "version": "0.7.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Neutral, data-only Bible study MCP server (KJV/WEB/BSB, STEPBible Strong's and morphology, OpenBible cross-references, Nave's, SBLGNT apparatus, Westminster Standards, Thayer). Cloudflare Workers + D1, runs locally.",
+  "scripts": {
+    "fetch-data": "bash scripts/fetch-data.sh",
+    "build-db": "tsx scripts/build-db.ts",
+    "export-d1-sql": "tsx scripts/export-d1-sql.ts",
+    "start": "tsx src/node-server.ts",
+    "dev:worker": "wrangler dev --local",
+    "test": "node --import tsx --test test/*.test.ts",
+    "smoke": "tsx scripts/smoke.ts",
+    "stdio-test": "tsx scripts/stdio-test.ts",
+    "reload-test": "tsx scripts/reload-test.ts",
+    "verify-d1-sql": "tsx scripts/verify-d1-sql.ts",
+    "connector-check": "tsx scripts/connector-check.ts",
+    "bench-v7": "tsx scripts/bench-v7.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261210.1",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.173.1"
+  }
+}

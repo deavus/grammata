@@ -1,0 +1,9 @@
+node_modules/
+data/raw/
+data/bible.db
+data/d1/
+.wrangler/
+*.log
+data/*.db-*
+data/*.db.*
+*.sqlite
