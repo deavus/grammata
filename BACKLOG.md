@@ -51,3 +51,5 @@ Nothing here changes the data or the responses until it is picked up.
 9. `commentary_works`: JFB's tradition tag is multi-valued (presbyterian, anglican). Document and test the `exclude` semantics on multi-valued tags.
 10. Naming: `commentary` accepts both `authors` and `works`; the precedence of `exclude` over `works` is undocumented; `get_passage` uses `translations[]` where other tools use `translation`.
 11. `commentary`: semicolon-separated reference lists work but are undocumented, and results are grouped by work, not by reference.
+
+- commentary: with a small max_chars, a page can return only 1 of several matching entries even though more would fit under the byte cap (seen live on Romans 8:29, max_chars 600: 1 of 3). Fill the page up to the cap with excerpted entries.
