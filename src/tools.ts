@@ -10,7 +10,8 @@ import { flagOf, navesFlags, verseFlags, strongsFlags, KNOWN_ERRORS_DOC, type Kn
 
 const MAX_PASSAGE_VERSES = 200;
 const MAX_BYTES_TEXT = "32,768";
-const MAX_RESPONSE_BYTES = 32_768; // budget for the WHOLE serialized response (verses, notes, attribution, cursor; UTF-8 bytes) of the paged tools that can reach it; beyond it the page ends early with a cursor
+const MAX_RESPONSE_BYTES = 32_768;
+const COMMENTARY_PAGE_BYTES = 5_000; // v0.7.1: commentary full-text pages are capped at 5,000 bytes (was 32,768) so a call stays under the 10 ms free-tier CPU budget; next_cursor continues
 const READ_ONLY = { readOnlyHint: true, idempotentHint: true, openWorldHint: false, destructiveHint: false } as const;
 const utf8 = new TextEncoder();
 const byteLen = (s: string) => utf8.encode(s).length;
@@ -1500,8 +1501,24 @@ function decCursorAt(c: unknown): { i: number; o: number } {
   throw new ToolError("INVALID_CURSOR", "Invalid cursor. Pass the next_cursor value from the previous response unchanged, or omit it to start at the beginning.");
 }
 /** The longest prefix of raw whose JSON string form fits budget bytes, cut at a paragraph boundary when it cannot all be sent. */
+export function jsonStringBytes(x: string): number {
+  let n = 0;
+  for (let i = 0; i < x.length; i++) {
+    const c = x.charCodeAt(i);
+    if (c < 0x80) n += c === 0x22 || c === 0x5c || c === 0x08 || c === 0x09 || c === 0x0a || c === 0x0c || c === 0x0d ? 2 : c < 0x20 ? 6 : 1;
+    else if (c < 0x800) n += 2;
+    else if (c >= 0xd800 && c <= 0xdbff) { const d = x.charCodeAt(i + 1); if (d >= 0xdc00 && d <= 0xdfff) { n += 4; i++; } else n += 6; }
+    else if (c >= 0xdc00 && c <= 0xdfff) n += 6;
+    else n += 3;
+  }
+  return n;
+}
+
 function fitPiece(raw: string, atEnd: boolean, budget: number, sep = "\n\n"): { piece: string; used: number; done: boolean; midParagraph: boolean } {
-  const jb = (x: string) => byteLen(JSON.stringify(x)) - 2;
+  // v0.7.1: was byteLen(JSON.stringify(x)) - 2, called ~15 times per binary-search step on prefixes of long entries (John 3:16: 370k characters
+  // stringified per call, most of the Worker CPU). Same result, computed by scanning the UTF-8 bytes once: quote, backslash and control characters
+  // below 0x20 take two bytes (\n, \u0001 ...), except \b \t \n \f \r; a trailing high surrogate is escaped by JSON.stringify as \udXXX.
+  const jb = jsonStringBytes;
   if (atEnd && jb(raw) <= budget) return { piece: raw, used: raw.length, done: true, midParagraph: false };
   let lo = 0, hi = raw.length;
   while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (jb(raw.slice(0, mid)) <= budget) lo = mid; else hi = mid - 1; }
@@ -1748,17 +1765,18 @@ async function commentary(db: Db, a: Record<string, unknown>) {
   if (detail === "outline") {
     const rows = meta.map((m, i) => ({ n: i + 1, ...label(m), characters: m.chars, opening: (m.lead ?? "").length >= 300 ? (m.lead ?? "").replace(/\s+\S*$/, "") + " ..." : m.lead ?? "" }));
     const offset = decCursor(a.cursor);
-    const page = rows.slice(offset, offset + 100);
+    const page = rows.slice(offset, offset + 20); // v0.7.1: outline pages of at most 20 entries (was 100) to keep CPU down
     return fitResponse(page.length, page.map((o) => byteLen(JSON.stringify(o)) + 1), (n) => {
       const next = offset + n < rows.length ? encCursor(offset + n) : undefined;
       return { ...header, detail, returned: n, ...(next ? { next_cursor: next } : {}), entries: page.slice(0, n), notes: [...notes, "detail \"outline\" lists the entries; pass detail \"full\" (the default) for the text."], attribution: attribution(srcIds, !a.cursor) };
     });
   }
+  const maxChars = a.max_chars == null ? null : intArg(a.max_chars, "max_chars", 4000, 200, 30000);
   const cur = decCursorAt(a.cursor);
   if (meta.length && cur.i >= meta.length) throw new ToolError("INVALID_CURSOR", "Cursor is past the last entry; start again without a cursor.");
   const pageNote = "The response is limited to " + MAX_BYTES_TEXT + " bytes: next_cursor continues (entries are cut at a paragraph break where possible; text_range gives the character positions of a partial entry).";
   const skeleton = (ents: unknown[], next?: string, nts = notes) => ({ ...header, ...(next ? { next_cursor: next } : {}), entries: ents, notes: nts, attribution: attribution(srcIds, !a.cursor) });
-  let budget = MAX_RESPONSE_BYTES - byteLen(JSON.stringify(skeleton([], encCursorAt(9999, 99999999)))) - byteLen(JSON.stringify(pageNote)) - 120;
+  let budget = COMMENTARY_PAGE_BYTES - byteLen(JSON.stringify(skeleton([], encCursorAt(9999, 99999999)))) - byteLen(JSON.stringify(pageNote)) - 120; // PROF
   const ents: Record<string, unknown>[] = [];
   let i = cur.i, o = cur.o, next: string | undefined;
   while (i < meta.length) {
@@ -1766,16 +1784,22 @@ async function commentary(db: Db, a: Record<string, unknown>) {
     const head = { n: i + 1, ...label(m), characters: m.chars };
     const metaBytes = byteLen(JSON.stringify({ ...head, text: "", text_range: { from: 99999, to: 99999, of: 99999 }, cut_mid_paragraph: true })) + 2;
     if (ents.length && budget - metaBytes < 1500) { next = encCursorAt(i, o); break; }
-    const want = Math.max(1, Math.min(m.chars - o, budget - metaBytes));
+    // max_chars (v0.7.1): at most max_chars characters of an entry per response; the entry is then marked truncated, with continue_cursor to read on from there
+    const cap = maxChars == null ? Infinity : maxChars;
+    const want = Math.max(1, Math.min(m.chars - o, budget - metaBytes, cap));
     const [{ t: raw }] = await db.all<{ t: string }>("SELECT substr(text, ?, ?) AS t FROM commentary WHERE id = ?", [o + 1, want, m.id]);
     const fit = fitPiece(raw, o + raw.length >= m.chars, Math.max(200, budget - metaBytes), "\n");
     const done = fit.done || o + fit.used >= m.chars;
-    ents.push({ ...head, text: fit.piece, ...(done && o === 0 ? {} : { text_range: { from: o, to: o + fit.piece.length, of: m.chars } }), ...(fit.midParagraph ? { cut_mid_paragraph: true } : {}) });
+    const excerpted = !done && maxChars != null && m.chars - o > cap && cap <= budget - metaBytes; // the cap, not the page budget, ended this entry
+    ents.push({ ...head, text: fit.piece, ...(done && o === 0 ? {} : { text_range: { from: o, to: o + fit.piece.length, of: m.chars } }), ...(fit.midParagraph ? { cut_mid_paragraph: true } : {}),
+      ...(excerpted ? { truncated: true, continue_cursor: encCursorAt(i, o + fit.used) } : {}) });
     budget -= metaBytes + byteLen(JSON.stringify(fit.piece)) - 2;
+    if (excerpted) { i++; o = 0; continue; }
     if (done) { i++; o = 0; } else { o += fit.used; next = encCursorAt(i, o); break; }
   }
   if (!next && i < meta.length) next = encCursorAt(i, 0);
-  return skeleton(ents, next, next ? [...notes, pageNote] : notes);
+  const ex = ents.filter((e) => e.truncated).length;
+  return skeleton(ents, next, [...notes, ...(next ? [pageNote] : []), ...(ex ? ["max_chars " + maxChars + ": " + ex + " entr" + (ex === 1 ? "y is" : "ies are") + " excerpted (truncated: true); pass its continue_cursor as cursor to read the rest of that entry, or next_cursor to go on to the following entries."] : [])]);
 }
 async function commentarySearch(db: Db, a: Record<string, unknown>) {
   const sel = selectWorks(a), works = sel.works;
@@ -1982,15 +2006,16 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "commentary", title: "Bible commentaries (JFB, Matthew Henry, Barnes, Clarke, Scofield)",
-    description: "Classic public-domain commentaries on a passage, quoted verbatim, each entry labelled with its work, author and date: Jamieson-Fausset-Brown (jfb, 1871), Matthew Henry's Complete commentary (mhc, 1706-1721, by sections), Barnes' Notes on the New Testament (barnes, 1832-1851), Adam Clarke (clarke, 1810-1826) and C. I. Scofield's own notes from the Scofield Reference Bible (scofield, 1917). Returns every entry whose verses overlap the reference (a verse, range or chapter, up to 200 verses), grouped by work in the order requested: book introduction (at 1:1), chapter introduction (at verse 1), then the verse or section comments with their ranges. detail full (default) gives the text, up to 32,768 bytes per call, with next_cursor continuing at a paragraph break; detail outline lists the entries (range, size, opening words) so you can pick. works_without_entries says which requested works have nothing there (Barnes is NT only). Without a reference it lists the works. Each comment is its author's own view; the server neither endorses it nor adds interpretation. Use commentary_search to find words across the commentaries.",
+    description: "Classic public-domain commentaries on a passage, quoted verbatim, each entry labelled with its work, author and date: Jamieson-Fausset-Brown (jfb, 1871), Matthew Henry's Complete commentary (mhc, 1706-1721, by sections), Barnes' Notes on the New Testament (barnes, 1832-1851), Adam Clarke (clarke, 1810-1826) and C. I. Scofield's own notes from the Scofield Reference Bible (scofield, 1917). Returns every entry whose verses overlap the reference (a verse, range or chapter, up to 200 verses), grouped by work in the order requested: book introduction (at 1:1), chapter introduction (at verse 1), then the verse or section comments with their ranges. detail full (default) gives the text, up to about 5,000 bytes per call (since v0.7.1), with next_cursor continuing at a paragraph break; max_chars (200-30000) excerpts each entry to that many characters, marking it truncated with continue_cursor to read the rest; detail outline lists the entries (range, size, opening words) so you can pick. works_without_entries says which requested works have nothing there (Barnes is NT only). Without a reference it lists the works. Each comment is its author's own view; the server neither endorses it nor adds interpretation. Use commentary_search to find words across the commentaries.",
     inputSchema: { type: "object", properties: {
       reference: { type: "string", description: "Passage, e.g. \"Ephesians 6:10-20\", \"John 3:16\" or \"Romans 8\". Omit to list the works." },
       authors: { type: "array", items: { type: "string" }, maxItems: 5, description: "Which works, by id or name: jfb (Jamieson-Fausset-Brown, 1871), mhc (Matthew Henry Complete, 1706-1721), barnes (Barnes, NT, 1832-1851), clarke (Adam Clarke, 1810-1826), scofield (Scofield Reference Bible notes, 1917). Default: all five, in that order (your order is kept). An unknown name is an UNKNOWN_WORK error listing the works." },
       works: { type: "array", items: { type: "string" }, maxItems: 5, description: "Allow-list of work ids (same as authors; pass one of the two). Default: all." },
       exclude: { type: "array", items: { type: "string" }, maxItems: 20, description: "Tags to exclude, as axis:value: soteriology (calvinist, arminian, lutheran, other, mixed, unstated), eschatology (dispensational-premillennial, historic-premillennial, amillennial, postmillennial, mixed, unstated) or tradition (presbyterian, anglican, methodist, congregationalist, ...), e.g. [\"soteriology:arminian\"]. Applies to the work-level tag (see commentary_works for each tag and its source). Default: nothing excluded. Every excluded work is named in excluded_works in the response." },
-      detail: { type: "string", enum: ["full", "outline"], description: "full (default) = the comments' text, paged by paragraph within 32,768 bytes; outline = the entries only (work, range, size, opening words)." },
+      detail: { type: "string", enum: ["full", "outline"], description: "full (default) = the comments' text, paged by paragraph within about 5,000 bytes per call (since v0.7.1; next_cursor continues); outline = the entries only (work, range, size, opening words), at most 20 per page." },
+      max_chars: { type: "integer", minimum: 200, maximum: 30000, description: "Excerpt length (200-30000 characters): return at most this many characters of each entry in one response. A longer entry is cut at a paragraph or word boundary and marked truncated: true, with continue_cursor (pass it as cursor to read the rest of that entry). Default: no excerpting." },
       versification: versificationProp,
-      cursor: { type: "string", description: "next_cursor from a previous call (same reference, authors and detail)." },
+      cursor: { type: "string", description: "next_cursor (or an entry's continue_cursor) from a previous call (same reference, authors, detail and max_chars)." },
     }, additionalProperties: false },
     annotations: { title: "Bible commentaries (JFB, Matthew Henry, Barnes, Clarke, Scofield)", ...READ_ONLY }, run: commentary,
   },

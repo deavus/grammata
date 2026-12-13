@@ -179,6 +179,11 @@ scripts/            fetch-data.sh + sources.lock (pins), build-db.ts (+ xml-lite
 test/               node:test suite + shared acceptance checks
 ```
 
+## Changes in v0.7.1
+
+- **`commentary` CPU**: on the deployed Worker, full-text `commentary` calls took 11-22 ms of CPU (free-tier budget 10 ms). Profiling showed the cause: the page-fitting step measured text size by `JSON.stringify` on prefixes of long entries, about 15 times per binary-search step (John 3:16 stringified about 370,000 characters per call). It now counts the JSON-escaped UTF-8 bytes directly, with identical results (checked on 4,805 slices). The response shape is unchanged. Full-text pages are now limited to about 5,000 bytes instead of 32,768 bytes, and `detail: "outline"` pages list at most 20 entries (previously up to 100, within 32,768 bytes); `next_cursor` continues as before, so a passage takes more calls to read in full.
+- **`commentary` `max_chars`** (200-30000, optional): return at most that many characters of each entry. A longer entry is cut at a paragraph or word boundary and marked `truncated: true`, with `continue_cursor`; pass it as `cursor` to read the rest of that entry. Without `max_chars` nothing changes. This answers the test user's backlog item 3 (Henry's long sections).
+
 ## Changes in v0.7.0
 
 - **New tools `commentary`, `commentary_search`, `commentary_works`**: five public-domain commentaries, verbatim, each entry labelled with work, author and date: Jamieson-Fausset-Brown (16,945 entries), Matthew Henry Complete (5,357 sections), Barnes' NT notes (7,457), Adam Clarke (22,077) and the Scofield Reference Bible notes (3,214; labelled as Scofield's own). Matthew Henry, JFB and Scofield come from the CrossWire SWORD modules, Barnes and Clarke from the HelloAO Free Use Bible API (PDM 1.0); every source file is pinned by SHA-256 in `scripts/sources.lock` and fetched at build time only. Each comment is its author's own view; the server neither endorses it nor interprets.

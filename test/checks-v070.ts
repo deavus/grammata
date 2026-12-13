@@ -6,6 +6,30 @@ const bytes = (d: unknown) => new TextEncoder().encode(JSON.stringify(d)).length
 const IDS = ["jfb", "mhc", "barnes", "clarke", "scofield"];
 
 export const CHECKS_V070: Check[] = [
+  { name: "K10 commentary max_chars: long entries are excerpted with truncated + continue_cursor, continue_cursor reads on, and the pieces rejoin the full text", run: async (call) => {
+    const d = (await tool(call, "commentary", { reference: "Matthew 12:1-8", authors: ["mhc"], max_chars: 1500 })).data;
+    const e = d.entries.find((x: any) => x.range === "Matt.12.1-13");
+    assert(e && e.truncated === true && e.continue_cursor && e.text.length <= 1500 && e.characters > 19000 && e.text_range.from === 0, JSON.stringify(d.entries.map((x: any) => [x.range, x.text.length, x.truncated])));
+    assert(d.notes.some((n: string) => /excerpted/.test(n)), "note");
+    let text = e.text, cur = e.continue_cursor, steps = 0, end = e.text_range.to;
+    while (cur && steps < 30) {
+      const c = (await tool(call, "commentary", { reference: "Matthew 12:1-8", authors: ["mhc"], max_chars: 1500, cursor: cur })).data;
+      const x = c.entries[0];
+      assert(x.n === e.n && x.text_range.from >= end && x.text_range.from <= end + 2, "continuation starts where the previous piece ended (a paragraph break between them is skipped): " + JSON.stringify(x.text_range) + " vs " + end);
+      text += (text.endsWith("\n") || x.text.startsWith("\n") ? "" : "") + x.text; end = x.text_range.to; cur = x.continue_cursor; steps++;
+      if (!x.truncated) break;
+    }
+    const full = (await tool(call, "commentary", { reference: "Matthew 12:1-8", authors: ["mhc"] })).data;
+    let whole = "", cursor: string | undefined;
+    do { const p = (await tool(call, "commentary", { reference: "Matthew 12:1-8", authors: ["mhc"], ...(cursor ? { cursor } : {}) })).data; for (const y of p.entries) if (y.range === "Matt.12.1-13") whole += y.text; cursor = p.next_cursor; } while (cursor);
+    const squash = (t: string) => t.replace(/\s+/g, "");
+    assert(squash(text) === squash(whole) && whole.length > 19000, "rejoined " + text.length + " vs full " + whole.length);
+    const bad = await tool(call, "commentary", { reference: "John 3:16", max_chars: 10 });
+    assert(!bad.ok && bad.data.error.code === "INVALID_ARGUMENT", "max_chars 10");
+    const plain = (await tool(call, "commentary", { reference: "Matthew 12:1-8", authors: ["mhc"] })).data;
+    assert(!plain.entries.some((x: any) => x.truncated), "no truncated flag without max_chars");
+    return steps + 1 + " pieces of " + whole.length + " characters rejoined";
+  } },
   { name: "K1 commentary_works: five works, entry counts, attribution, tags on three axes each with a source and basis", run: async (call) => {
     const d = (await tool(call, "commentary_works", {})).data;
     assert(d.works.map((w: any) => w.id).join() === IDS.join(), JSON.stringify(d.works.map((w: any) => w.id)));
@@ -28,6 +52,7 @@ export const CHECKS_V070: Check[] = [
   } },
   { name: "K2 commentary outline Ephesians 6:10-20: entries from all five works labelled with work, year and range; Barnes covers NT only", run: async (call) => {
     const d = (await tool(call, "commentary", { reference: "Ephesians 6:10-20", detail: "outline" })).data;
+    for (let c = d.next_cursor; c;) { const p = (await tool(call, "commentary", { reference: "Ephesians 6:10-20", detail: "outline", cursor: c })).data; d.entries.push(...p.entries); c = p.next_cursor; } // outline pages hold at most 20 entries since v0.7.1
     const w = new Set(d.entries.map((e: any) => e.work));
     assert(["jfb", "mhc", "barnes", "clarke"].every((x) => w.has(x)), [...w].join());
     assert(d.entries.every((e: any) => /\(\d{4}(-\d{4})?\)$/.test(e.source) && e.range && e.opening), "labels");
@@ -48,7 +73,7 @@ export const CHECKS_V070: Check[] = [
       assert(bytes(p) <= 32768, "page " + pages + " is " + bytes(p) + " bytes");
       for (const e of p.entries) if (!e.text_range || e.text_range.from === 0) seen.push(e.n);
       cursor = p.next_cursor; pages++;
-    } while (cursor && pages < 40);
+    } while (cursor && pages < 200);
     assert(!cursor && pages > 1, "pages " + pages);
     const total = (await tool(call, "commentary", { reference: "Romans 8", authors: ["mhc", "jfb"], detail: "outline" })).data.total_entries;
     assert(seen.length === total && seen.every((n, i) => n === i + 1), seen.length + " entries started over " + pages + " pages, outline says " + total);
