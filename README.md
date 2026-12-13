@@ -9,6 +9,30 @@ each with its source, license and credit — and **never interprets** or generat
   Both use the same handler code (`src/mcp.ts`, `src/tools.ts`) and the same SQL.
 - **Open data only**: KJV, WEB, BSB (public domain); STEPBible TAHOT/TAGNT/TBESG/TVTMS and the TEGMC/TEHMC morphology expansions (CC BY 4.0); Open Scriptures HebrewLexicon (Strong's 1890 and condensed BDB, CC BY 4.0 over public-domain text); OpenBible.info cross-references (CC BY); Nave's (PD, CC BY digitization); the SBL Greek New Testament and its apparatus (CC BY 4.0); the Westminster Confession and Catechisms (PD; Unlicense transcription); Thayer's Greek-English Lexicon (PD; CC0 edition); Easton's Bible Dictionary (1897) and the International Standard Bible Encyclopedia (1915), from the public-domain CrossWire SWORD modules. Every source is pinned (commit or SHA-256) in `scripts/sources.lock`. See [LICENSES/ATTRIBUTION.md](LICENSES/ATTRIBUTION.md).
 
+## Public endpoint
+
+Grammata is deployed on Cloudflare Workers with D1: **https://grammata.deavus.workers.dev/mcp** (MCP Streamable HTTP, stateless, JSON responses). `GET /` returns the server info.
+
+Connect an MCP client that supports remote (HTTP) servers, for example in its MCP configuration:
+
+```json
+{
+  "mcpServers": {
+    "grammata": {
+      "type": "http",
+      "url": "https://grammata.deavus.workers.dev/mcp"
+    }
+  }
+}
+```
+
+Clients that only launch local commands can use a remote-to-stdio bridge such as `mcp-remote`: command `npx`, args `["mcp-remote", "https://grammata.deavus.workers.dev/mcp"]`. A plain check:
+
+```sh
+curl -s https://grammata.deavus.workers.dev/mcp -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_passage","arguments":{"reference":"John 3:16"}}}'
+```
+
 ## Tools
 
 All tools are annotated `readOnlyHint: true, idempotentHint: true, openWorldHint: false, destructiveHint: false`.
