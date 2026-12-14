@@ -47,6 +47,10 @@ curl -s https://grammata.deavus.workers.dev/mcp -H 'content-type: application/js
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_passage","arguments":{"reference":"John 3:16"}}}'
 ```
 
+### Troubleshooting
+
+The hosted endpoint runs on workers.dev, where Cloudflare's Browser Integrity Check can reject requests that have no `User-Agent` header, returning an HTML 403 page instead of a JSON-RPC response. Custom clients and proxies should send a `User-Agent`, such as `Grammata-ChatGPT/1.0` in the ChatGPT setup below.
+
 ### ChatGPT (private plugin, including iPhone)
 
 Verified on ChatGPT for iPhone (December 2026), with all 13 tools available. ChatGPT's mobile app uses plugins, not developer-mode servers. A private plugin hosted on a [ChatGPT Site](https://help.openai.com/en/articles/20001547-hosting-a-plugin-with-chatgpt-sites) can pass calls through to Grammata. This needs access to Sites.
