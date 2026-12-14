@@ -135,10 +135,10 @@ test("morphology index: word_morph has one item per verse and one token per word
   assert.ok(tokens > 400000, "tokens " + tokens);
 });
 
-test("version is 0.7.2 in package.json and in serverInfo", async () => {
-  assert.equal(JSON.parse(readFileSync("package.json", "utf8")).version, "0.7.2");
+test("version is 0.7.3 in package.json and in serverInfo", async () => {
+  assert.equal(JSON.parse(readFileSync("package.json", "utf8")).version, "0.7.3");
   const r = await call("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "0" } });
-  assert.equal(r.result.serverInfo.version, "0.7.2");
+  assert.equal(r.result.serverInfo.version, "0.7.3");
 });
 
 test("Hebrew lexicon: every Strong's number 1-8674 has its dictionary entry, every H id resolves its BDB pointer, and the counts match the build report", async () => {

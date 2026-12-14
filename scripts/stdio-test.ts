@@ -67,6 +67,7 @@ const byId = new Map(parsed.map((p) => [p.id, p]));
 const payload = (id: number) => { const r = byId.get(id); return r?.result?.content ? { isError: !!r.result.isError, data: JSON.parse(r.result.content[0].text) } : null; };
 
 check("initialize", byId.get(1)?.result?.protocolVersion === "2025-06-18", JSON.stringify(byId.get(1)?.result?.serverInfo));
+check("initialize instructions include the skill URL", String(byId.get(1)?.result?.instructions ?? "").includes("https://github.com/deavus/grammata/blob/master/skills/grammata-bible-study/SKILL.md"), JSON.stringify(byId.get(1)?.result?.instructions));
 const tools = byId.get(2)?.result?.tools ?? [];
 check("tools/list: 13 tools, readOnlyHint true on all", tools.length === 13 && tools.every((t: any) => t.annotations?.readOnlyHint === true), tools.map((t: any) => t.name).join(", "));
 // What a client receives, byte for byte: every tool has title, description, inputSchema and the full annotations object.

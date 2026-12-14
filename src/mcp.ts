@@ -4,9 +4,9 @@ import type { Db } from "./db.ts";
 import { TOOLS } from "./tools.ts";
 import { ToolError } from "./errors.ts";
 
-export const SERVER_INFO = { name: "grammata", title: "Bible Study Data (KJV/WEB/BSB, Strong's, Greek and Hebrew lexicons, morphology, cross-references, Nave's, SBLGNT apparatus, Westminster Standards, Easton and ISBE Bible dictionaries, JFB, Matthew Henry, Barnes, Clarke and Scofield commentaries)", version: "0.7.2" };
+export const SERVER_INFO = { name: "grammata", title: "Bible Study Data (KJV/WEB/BSB, Strong's, Greek and Hebrew lexicons, morphology, cross-references, Nave's, SBLGNT apparatus, Westminster Standards, Easton and ISBE Bible dictionaries, JFB, Matthew Henry, Barnes, Clarke and Scofield commentaries)", version: "0.7.3" };
 const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
-const INSTRUCTIONS = "Neutral Bible data server: returns texts, Strong's tagging, lexicon entries and Nave's topics with source attribution. It does not interpret. Verse ids use English (KJV) numbering (OSIS style, e.g. 2Cor.13.14).";
+const INSTRUCTIONS = 'Grammata is a read-only, neutral Bible data source. Quote Scripture, lexicon entries, counts, cross-references, confessions, dictionary articles and commentary only from these tool results, never from memory, and name the translation or source on every quote. Label any interpretation not drawn from tool data as your own synthesis. Find passages by searching (search_text, topic_lookup, cross_references) before relying on remembered proof texts. Verse ids use English (KJV) numbering (OSIS style, e.g. 2Cor.13.14). For studies, lessons and sermons, use the grammata-bible-study skill: https://github.com/deavus/grammata/blob/master/skills/grammata-bible-study/SKILL.md';
 
 type Json = Record<string, unknown>;
 const rpcError = (id: unknown, code: number, message: string, data?: unknown) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message, ...(data ? { data } : {}) } });

@@ -9,6 +9,14 @@ each with its source, license and credit — and **never interprets** or generat
   Both use the same handler code (`src/mcp.ts`, `src/tools.ts`) and the same SQL.
 - **Open data only**: KJV, WEB, BSB (public domain); STEPBible TAHOT/TAGNT/TBESG/TVTMS and the TEGMC/TEHMC morphology expansions (CC BY 4.0); Open Scriptures HebrewLexicon (Strong's 1890 and condensed BDB, CC BY 4.0 over public-domain text); OpenBible.info cross-references (CC BY); Nave's (PD, CC BY digitization); the SBL Greek New Testament and its apparatus (CC BY 4.0); the Westminster Confession and Catechisms (PD; Unlicense transcription); Thayer's Greek-English Lexicon (PD; CC0 edition); Easton's Bible Dictionary (1897) and the International Standard Bible Encyclopedia (1915), from the public-domain CrossWire SWORD modules. Every source is pinned (commit or SHA-256) in `scripts/sources.lock`. See [LICENSES/ATTRIBUTION.md](LICENSES/ATTRIBUTION.md).
 
+## Use Grammata with a skill
+
+Grammata is a data source, not a Bible teacher. Connected on its own, an AI agent tends to answer from its training data and use the server only to fetch verses that support what it already "knows."
+
+**Pair Grammata with skill guidance.** Start with the included [Bible study skill](skills/grammata-bible-study/SKILL.md) (see [Bible study skill](#bible-study-skill) below). It has the agent quote only from Grammata results, find passages by searching and read them in context, look for passages that cut against its first answer, and label its own synthesis.
+
+You can adapt it or write your own skills, including optional school-of-thought lens skills; the included study skill is the documented baseline. If results look like generic AI theology with a few verses attached, check that the skill is loaded.
+
 ## Public endpoint
 
 Grammata is deployed on Cloudflare Workers with D1: **https://grammata.deavus.workers.dev/mcp** (MCP Streamable HTTP, stateless, JSON responses). `GET /` returns the server info.
@@ -196,6 +204,7 @@ Any MCP client that supports Streamable HTTP: URL `http://127.0.0.1:8787/mcp`. T
 src/books.ts        66 books, aliases, verse-id helpers
 src/refs.ts         reference parser + validation (English/KJV versification)
 src/tools.ts        the thirteen tools
+skills/             grammata-bible-study: SKILL.md and reference.md
 src/stdio.ts        stdio entry point (newline-delimited JSON-RPC)
 src/mcp.ts          stateless JSON-RPC / Streamable HTTP handler
 src/worker.ts       Cloudflare Worker entry (D1)
@@ -218,6 +227,11 @@ The deployed Worker has two limits (v0.7.2). The local Node and stdio servers ha
 - Over either limit, the server returns HTTP 429 with a `Retry-After` header and a JSON-RPC error (code -32029) whose `data.limit` is `per_client` or `daily` and whose message says when the limit resets. Once the daily cap is reached, each isolate refuses further requests until the next UTC day without querying D1.
 - If a limit check itself fails, the request is allowed.
 - Remote smoke tests: the suite sends about 830 requests, so pace it to stay under 120 per minute: `SMOKE_MIN_INTERVAL_MS=550 npm run smoke -- https://grammata.deavus.workers.dev/mcp`.
+
+## Changes in v0.7.3
+
+- **Skill guidance**: README section "Use Grammata with a skill" near the top; the `initialize` result's `instructions` (HTTP and stdio) now carries the sourcing ground rule and links the [Bible study skill](skills/grammata-bible-study/SKILL.md); the `get_passage`, `commentary` and `commentary_search` descriptions end with "Quote only from these results, never from memory."
+- The Bible study skill was added to the repo in `skills/grammata-bible-study/` (commit dddb283).
 
 ## Changes in v0.7.2
 
