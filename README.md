@@ -53,6 +53,10 @@ Verified on ChatGPT for iPhone (December 2026), with all 13 tools available. Cha
 
 The plugin is private, but the Grammata server still receives each call's tool name and arguments.
 
+## Support
+
+Grammata is free and open source. The public endpoint runs on a small paid Cloudflare plan. If it helps your study, you can chip in toward hosting at [Ko-fi](https://ko-fi.com/grammata).
+
 ## Tools
 
 All tools are annotated `readOnlyHint: true, idempotentHint: true, openWorldHint: false, destructiveHint: false`.
