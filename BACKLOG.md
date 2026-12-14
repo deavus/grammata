@@ -53,3 +53,7 @@ Nothing here changes the data or the responses until it is picked up.
 11. `commentary`: semicolon-separated reference lists work but are undocumented, and results are grouped by work, not by reference.
 
 - commentary: with a small max_chars, a page can return only 1 of several matching entries even though more would fit under the byte cap (seen live on Romans 8:29, max_chars 600: 1 of 3). Fill the page up to the cap with excerpted entries.
+
+## Usage logging (start after Dec 19)
+- Lightweight per-call daily rollup in D1 of the client app name (MCP `initialize` `clientInfo` and/or `User-Agent`), the tool name, and the coarse country (`CF-IPCountry`). Never store IPs, arguments, or user text.
+- Purpose: tell whether anyone beyond the owner's own clients uses the live server. `request_counts` only has daily totals (1,570 on Dec 13).

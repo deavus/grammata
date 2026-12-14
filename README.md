@@ -53,6 +53,10 @@ Verified on ChatGPT for iPhone (December 2026), with all 13 tools available. Cha
 
 The plugin is private, but the Grammata server still receives each call's tool name and arguments.
 
+## Bible study skill
+
+[`skills/grammata-bible-study/SKILL.md`](skills/grammata-bible-study/SKILL.md) is a Bible study method for agents that use Grammata, with a tool reference in [`reference.md`](skills/grammata-bible-study/reference.md). It is a standard `SKILL.md` with `name`/`description` frontmatter: agents that support skills can load it, and others can paste it in as instructions. It keeps studies grounded in tool results rather than the model's memory.
+
 ## Support
 
 Grammata is free and open source. The public endpoint runs on a small paid Cloudflare plan. If it helps your study, you can chip in toward hosting at [Ko-fi](https://ko-fi.com/grammata).
