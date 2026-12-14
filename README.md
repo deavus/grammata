@@ -41,14 +41,15 @@ curl -s https://grammata.deavus.workers.dev/mcp -H 'content-type: application/js
 
 ### ChatGPT on iPhone (private plugin)
 
-ChatGPT's mobile app uses plugins, not developer-mode servers. A private plugin hosted on a [ChatGPT Site](https://help.openai.com/en/articles/20001547-hosting-a-plugin-with-chatgpt-sites) can pass calls through to Grammata. This needs access to Sites.
+Verified on ChatGPT for iPhone (December 2026), with all 13 tools available. ChatGPT's mobile app uses plugins, not developer-mode servers. A private plugin hosted on a [ChatGPT Site](https://help.openai.com/en/articles/20001547-hosting-a-plugin-with-chatgpt-sites) can pass calls through to Grammata. This needs access to Sites.
 
 1. On the web, create a Site named **Grammata** and give it this prompt:
 
    > Build a private ChatGPT plugin named Grammata that proxies `https://grammata.deavus.workers.dev/mcp`. Enable the Site's MCP capability and serve `POST /mcp`, handling `server/discover` locally (MCP `2026-07-28`, tools capability). Pass `tools/list` and `tools/call` through unchanged: same tool names, schemas, annotations, results, cursors and errors. Send only `Content-Type: application/json`, `Accept: application/json, text/event-stream` and `User-Agent: Grammata-ChatGPT/1.0` upstream, and never forward ChatGPT headers or conversation data. Publish to **Just me**.
 
-2. In any chat, on the web or iPhone, type `@Grammata` and ask something like "Use get_passage for Romans 3:23 in KJV."
-3. Republish the Site whenever Grammata's tools change, so the plugin picks up the new list.
+2. Install and connect the plugin if prompted. It's under **Plugins → Personal → Created by you**.
+3. In any chat, on the web or iPhone, try: "@Grammata Read Romans 3:23 in KJV and WEB, look up Strong's G266, and retrieve three cross-references. Include source attribution for each."
+4. Republish the Site whenever Grammata's tools change, then start a new chat. Existing chats may keep the old tool list.
 
 The plugin is private, but the Grammata server still receives each call's tool name and arguments.
 
