@@ -30,7 +30,7 @@ Connect an MCP client that supports remote (HTTP) servers, for example in its MC
 
 - **Meta Muse** (confirmed working by the owner): in a chat, ask Muse to "Build a custom connector to the MCP server at https://grammata.deavus.workers.dev/mcp using Streamable HTTP with no authentication, then list its tools."
 - **Grok Bot**: ask your bot to add the MCP server at https://grammata.deavus.workers.dev/mcp. It's a remote server with no authentication, and all 13 tools appear.
-- **ChatGPT**: on plans with developer mode, add it as a custom MCP server on the web. Mobile needs a published plugin, which Grammata doesn't have yet.
+- **ChatGPT**: on the web, add it as a custom MCP server in developer mode. For iPhone, see [ChatGPT on iPhone](#chatgpt-on-iphone-private-plugin).
 
 Clients that only launch local commands can use a remote-to-stdio bridge such as `mcp-remote`: command `npx`, args `["mcp-remote", "https://grammata.deavus.workers.dev/mcp"]`. A plain check:
 
@@ -38,6 +38,19 @@ Clients that only launch local commands can use a remote-to-stdio bridge such as
 curl -s https://grammata.deavus.workers.dev/mcp -H 'content-type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_passage","arguments":{"reference":"John 3:16"}}}'
 ```
+
+### ChatGPT on iPhone (private plugin)
+
+ChatGPT's mobile app uses plugins, not developer-mode servers. A private plugin hosted on a [ChatGPT Site](https://help.openai.com/en/articles/20001547-hosting-a-plugin-with-chatgpt-sites) can pass calls through to Grammata. This needs access to Sites.
+
+1. On the web, create a Site named **Grammata** and give it this prompt:
+
+   > Build a private ChatGPT plugin named Grammata that proxies `https://grammata.deavus.workers.dev/mcp`. Enable the Site's MCP capability and serve `POST /mcp`, handling `server/discover` locally (MCP `2026-07-28`, tools capability). Pass `tools/list` and `tools/call` through unchanged: same tool names, schemas, annotations, results, cursors and errors. Send only `Content-Type: application/json`, `Accept: application/json, text/event-stream` and `User-Agent: Grammata-ChatGPT/1.0` upstream, and never forward ChatGPT headers or conversation data. Publish to **Just me**.
+
+2. In any chat, on the web or iPhone, type `@Grammata` and ask something like "Use get_passage for Romans 3:23 in KJV."
+3. Republish the Site whenever Grammata's tools change, so the plugin picks up the new list.
+
+The plugin is private, but the Grammata server still receives each call's tool name and arguments.
 
 ## Tools
 
