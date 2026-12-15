@@ -57,3 +57,8 @@ Nothing here changes the data or the responses until it is picked up.
 ## Usage logging (start after Dec 19)
 - Lightweight per-call daily rollup in D1 of the client app name (MCP `initialize` `clientInfo` and/or `User-Agent`), the tool name, and the coarse country (`CF-IPCountry`). Never store IPs, arguments, or user text.
 - Purpose: tell whether anyone beyond the owner's own clients uses the live server. `request_counts` only has daily totals (1,570 on Dec 13).
+
+## Lens skills (optional, school-of-thought)
+- Optional skills (e.g. dispensational, Calvinist/Reformed, Lutheran, Arminian) alongside the grammata-bible-study baseline; users can adapt them or write their own.
+- Apply a lens only after the neutral evidence pass; write each lens as questions to test, not conclusions; quote a tradition's positions only from confessions or commentary on the server, otherwise say the source isn't available; tag every audit claim by source.
+- Needs more confessions: 1689 London Baptist, Canons of Dort, Augsburg, Remonstrance, New Hampshire (check licensing/PD text sources). Pilot: dispensational lens.
