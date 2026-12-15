@@ -62,3 +62,9 @@ Nothing here changes the data or the responses until it is picked up.
 - Optional skills (e.g. dispensational, Calvinist/Reformed, Lutheran, Arminian) alongside the grammata-bible-study baseline; users can adapt them or write their own.
 - Apply a lens only after the neutral evidence pass; write each lens as questions to test, not conclusions; quote a tradition's positions only from confessions or commentary on the server, otherwise say the source isn't available; tag every audit claim by source.
 - Needs more confessions: 1689 London Baptist, Canons of Dort, Augsburg, Remonstrance, New Hampshire (check licensing/PD text sources). Pilot: dispensational lens.
+
+## Stemming (covers items 7 and 14)
+- Use FTS5's built-in Porter tokenizer (`tokenize='porter unicode61 remove_diacritics 2'`); no Node library or extra service. Confirm `porter` is available on D1 first.
+- Keep the current unstemmed indexes for exact/phrase search; add stemmed indexes alongside and a `stem: true` option on `search_text` (and `topic_lookup`). Roughly doubles FTS index size; well under the 500 MB cap.
+- KJV archaic endings (-eth, -est: "groaneth", "loveth") aren't handled by Porter; normalize them in a small pre-step at index and query time.
+- Rebuild reindexes ~93k verse rows plus dictionary/commentary; fits the paid plan's included D1 writes.
