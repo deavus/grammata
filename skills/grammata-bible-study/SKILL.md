@@ -26,6 +26,22 @@ description: Use whenever building a Bible study, lesson, sermon prep, topical o
 
 - Disclose a self-referential conflict when the topic concerns AI, the agent, or the method itself. Name the risk of fluent self-legitimation and invite the user to challenge the framing, passage selection, and application.
 
+## Passage-first mode
+
+- When the user brings a set passage with supplied questions (for example a Bible Study Fellowship lesson), let the text set the agenda. Treat supplied questions as prompts to test, not an outline to fill in blindly.
+
+- Default to KJV, BSB, and WEB together for passage studies. When translations diverge, check textual variants early, before building theology on one English wording.
+
+- Flag interpretive translation choices in the audit: supplied words, capitalization decisions, sphere language rendered as control language, and status terms such as sons versus children.
+
+- Keep personal and application questions in the user's voice. Prompt and sharpen; do not invent testimony, prayer requests, or experience for the user.
+
+- Correct the user plainly when they are off track from the text's meaning, and label your own synthesis as synthesis. Do not try to please. Grammata supplies evidence; synthesis and application remain judgment.
+
+- When the user's own language prompts a remembered parallel passage, fetch and verify it through Grammata before quoting, and record the discovery route in the audit: Grammata data, user language plus association, or agent synthesis.
+
+- On disputed points, actually fetch two distinguishable commentary voices, or state in the audit why that was not done.
+
 ## Build keyword sets for each analogy
 
 - Create several keyword sets for every analogy or category. Cover the central action, object, motive, result, and contrasting virtue or vice.
