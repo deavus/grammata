@@ -15,7 +15,7 @@ Grammata is a data source, not a Bible teacher. Connected on its own, an AI agen
 
 **Pair Grammata with skill guidance.** Start with the included [Bible study skill](skills/grammata-bible-study/SKILL.md) (see [Bible study skill](#bible-study-skill) below). It has the agent quote only from Grammata results, find passages by searching and read them in context, look for passages that cut against its first answer, and label its own synthesis.
 
-You can adapt it or write your own skills, including optional school-of-thought lens skills; the included study skill is the documented baseline. If results look like generic AI theology with a few verses attached, check that the skill is loaded.
+You can adapt it or write your own skills, including optional school-of-thought lens skills (see [Lens skills](#lens-skills) below); the included study skill is the documented baseline. If results look like generic AI theology with a few verses attached, check that the skill is loaded.
 
 ## Public endpoint
 
@@ -68,6 +68,16 @@ The plugin is private, but the Grammata server still receives each call's tool n
 ## Bible study skill
 
 [`skills/grammata-bible-study/SKILL.md`](skills/grammata-bible-study/SKILL.md) is a Bible study method for agents that use Grammata, with a tool reference in [`reference.md`](skills/grammata-bible-study/reference.md). It is a standard `SKILL.md` with `name`/`description` frontmatter: agents that support skills can load it, and others can paste it in as instructions. It keeps studies grounded in tool results rather than the model's memory.
+
+## Lens skills
+
+[`skills/lenses/`](skills/lenses/) holds optional school-of-thought lens skills that are used alongside the baseline Bible study skill. The first is the dispensational lens pilot, in three parts:
+
+- [`dispensational-hermeneutic`](skills/lenses/dispensational-hermeneutic/SKILL.md): the lens rules and dispensational distinctives, written as questions to test.
+- [`dispensational-topical-study`](skills/lenses/dispensational-topical-study/SKILL.md): a dispensation-by-dispensation topical or doctrinal study.
+- [`dispensational-word-study`](skills/lenses/dispensational-word-study/SKILL.md): a word study that tests the word's use across dispensations.
+
+A lens is applied only after the neutral evidence pass of the baseline skill, and only when that reading is asked for or relevant. Lens questions are tested against the evidence, not assumed. A tradition's positions are quoted only from confessions or commentary on the server; otherwise the skill says the source isn't available on the server. Every audit claim is tagged by source.
 
 ## Support
 
@@ -209,6 +219,7 @@ src/books.ts        66 books, aliases, verse-id helpers
 src/refs.ts         reference parser + validation (English/KJV versification)
 src/tools.ts        the thirteen tools
 skills/             grammata-bible-study: SKILL.md and reference.md
+skills/lenses/      optional lens skills: dispensational-hermeneutic, dispensational-topical-study, dispensational-word-study
 src/stdio.ts        stdio entry point (newline-delimited JSON-RPC)
 src/mcp.ts          stateless JSON-RPC / Streamable HTTP handler
 src/worker.ts       Cloudflare Worker entry (D1)
